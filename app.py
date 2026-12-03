@@ -39,34 +39,39 @@ def read_tasks():
     wb = openpyxl.load_workbook(EXCEL_PATH, data_only=True)
     ws = wb[SHEET_NAME]
     tasks = []
-    for idx, row in enumerate(ws.iter_rows(min_row=2, max_row=5000, values_only=True), start=2):
+    
+    # Читаем файл через обычный перебор строк и ячеек (обход проблемы с пустыми строками)
+    for idx in range(2, ws.max_row + 1):
+        # Получаем значения ячеек по их точному адресу
+        project_raw = ws.cell(row=idx, column=1).value
+        department = ws.cell(row=idx, column=3).value
+        task_text = ws.cell(row=idx, column=4).value
+        deadline = ws.cell(row=idx, column=6).value
+        assignee = ws.cell(row=idx, column=9).value
+        status = ws.cell(row=idx, column=11).value
         
-        project_raw = row[0]
-        # ИСПРАВЛЕНИЕ: Отдел находится в 3-м столбце (индекс 2)
-        department = str(row[2]).strip() if row[2] else "Без отдела" 
-        task_text = row[3]
-        deadline = row[5]
-        assignee = row[8]
-        status = row[10]
-        
-        
+        # ДИАГНОСТИКА
+        log.info(f"ЧТЕНИЕ СТРОКИ {idx}: Проект='{project_raw}', Задача='{str(task_text)[:20]}...', Исполнитель='{assignee}'")
+
+        if not project_raw or not task_text: 
+            log.info(f"СТРОКА {idx} ПРОПУЩЕНА: пусто")
+            continue
+
         project = re.sub(r"\.xlsx$", "", str(project_raw)).strip()
         task_clean = str(task_text).strip()
-        log.info(f"ЧТЕНИЕ СТРОКИ {idx}: Проект='{project}', Задача='{task_clean[:20]}...', Исполнитель='{assignee}'")
-        task_key = f"{project}||{task_clean}"
         deadline_str = deadline.strftime("%d.%m.%Y") if isinstance(deadline, datetime) else str(deadline)
         
         tasks.append({
             "row": idx,
-            "key": task_key,
-            "department": department, # Теперь тут ОПР, ОКСП и т.д.
+            "key": f"{project}||{task_clean}",
+            "department": str(department).strip() if department else "Без отдела",
             "project": project,
             "task": task_clean,
             "deadline": deadline_str,
             "assignee": str(assignee).strip() if assignee else "",
             "status": str(status).strip() if status else "",
         })
-        return tasks
+    return tasks
 
 # ---------- Обновление статуса в Excel (по ключу) ----------
 def update_excel_status_by_key(task_key, new_status):
