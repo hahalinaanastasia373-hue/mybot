@@ -40,7 +40,6 @@ def read_tasks():
     ws = wb[SHEET_NAME]
     tasks = []
     for idx, row in enumerate(ws.iter_rows(min_row=2, max_row=5000, values_only=True), start=2):
-        if len(row) < 11: continue
         
         project_raw = row[0]
         # ИСПРАВЛЕНИЕ: Отдел находится в 3-м столбце (индекс 2)
@@ -50,8 +49,7 @@ def read_tasks():
         assignee = row[8]
         status = row[10]
         
-        if not project_raw or not task_text: continue
-
+        
         project = re.sub(r"\.xlsx$", "", str(project_raw)).strip()
         task_clean = str(task_text).strip()
         log.info(f"ЧТЕНИЕ СТРОКИ {idx}: Проект='{project}', Задача='{task_clean[:20]}...', Исполнитель='{assignee}'")
