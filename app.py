@@ -100,6 +100,7 @@ def format_task(t):
     )
 
 # ---------- Приём файла от вас ----------
+# ---------- Приём файла от вас ----------
 async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE):
     doc = update.message.document
     if not doc.file_name.endswith(".xlsx"):
@@ -108,7 +109,27 @@ async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.reply_text("Файл получен, сохраняю...")
     file = await context.bot.get_file(doc.file_id)
-    await file.download_to_drive(EXCEL_PATH)
+    
+    # Сохраняем по абсолютному пути
+    abs_path = os.path.abspath(EXCEL_PATH)
+    await file.download_to_drive(abs_path)
+    
+    # ПРОВЕРКА: существует ли файл после скачивания?
+    if os.path.exists(abs_path):
+        log.info(f"ФАЙЛ СОХРАНЕН: {abs_path}, размер: {os.path.getsize(abs_path)} байт")
+        try:
+            wb = openpyxl.load_workbook(abs_path, data_only=True)
+            log.info(f"ЛИСТЫ В ФАЙЛЕ: {wb.sheetnames}")
+            if SHEET_NAME in wb.sheetnames:
+                ws = wb[SHEET_NAME]
+                log.info(f"СТРОК НА ЛИСТЕ '{SHEET_NAME}': {ws.max_row}")
+            else:
+                log.error(f"ОШИБКА: Лист '{SHEET_NAME}' не найден! Доступные листы: {wb.sheetnames}")
+        except Exception as e:
+            log.error(f"ОШИБКА ПРИ ЧТЕНИИ ФАЙЛА: {e}")
+    else:
+        log.error(f"ФАЙЛ НЕ НАЙДЕН ПО ПУТИ: {abs_path}")
+
     await update.message.reply_text("✅ Файл обновлён! Теперь напишите /tasks, чтобы разослать задачи.")
 
 # ---------- Рассылка задач (только вы) ----------
@@ -117,10 +138,14 @@ async def cmd_tasks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("⛔ У вас нет прав на рассылку задач.")
         return
 
+    log.info("Запущена команда /tasks. Читаю файл...")
     tasks = read_tasks()
+    log.info(f"Найдено задач: {len(tasks)}")
+    
     if not tasks:
         await update.message.reply_text("Нет данных. Сначала отправьте файл Excel.")
         return
+    # ... (дальше ваш код без изменений)
     sent = 0
     for t in tasks:
         uid = USERS.get(t["assignee"])
@@ -143,7 +168,6 @@ async def cmd_tasks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
     context.bot_data['tasks'] = tasks
     await update.message.reply_text(f"Отправлено задач: {sent}")
-
 # ---------- Сводка для начальника (ГРУППИРОВКА ПО ОТДЕЛАМ) ----------
 async def cmd_all(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != MY_ID:
