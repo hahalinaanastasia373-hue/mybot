@@ -37,39 +37,64 @@ log = logging.getLogger(__name__)
 def read_tasks():
     if not os.path.exists(EXCEL_PATH):
         return []
-    wb = openpyxl.load_workbook(EXCEL_PATH, data_only=True)
-    ws = wb[SHEET_NAME]
-    tasks = []
-    for idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
-        if len(row) < 11: continue
+    try:
+        wb = openpyxl.load_workbook(EXCEL_PATH, data_only=True)
+        if SHEET_NAME not in wb.sheetnames:
+            log.error(f"Лист '{SHEET_NAME}' не найден!")
+            return []
+            
+        ws = wb[SHEET_NAME]
+        tasks = []
         
-        project_raw = row[0]
-        # ИСПРАВЛЕНИЕ: Отдел находится в 3-м столбце (индекс 2)
-        department = str(row[2]).strip() if row[2] else "Без отдела" 
-        task_text = row[3]
-        deadline = row[5]
-        assignee = row[8]
-        status = row[10]
-        
-        if not project_raw or not task_text: continue
+        # ВНИМАНИЕ: min_row=3, так как 1-я строка - пустая/скрытая, а 2-я - заголовки!
+        for idx, row in enumerate(ws.iter_rows(min_row=3, values_only=True), start=3):
+            # Проверка, что строка не пустая
+            if not row or not row[0]:
+                continue
+                
+            project_raw = row[0]
+            # В вашем файле отдел находится в столбце C (индекс 2)
+            department = str(row[2]).strip() if len(row) > 2 and row[2] else "Без отдела" 
+            task_text = row[3] # Задача в столбце D (индекс 3)
+            
+            # Даты в столбцах F (5) и G (6). В коде берется дедлайн.
+            # Судя по скрину, дедлайн - это G (индекс 6)
+            deadline = row[6] if len(row) > 6 else None 
+            
+            assignee = row[8] if len(row) > 8 else None # Исполнитель в столбце I (индекс 8)
+            status = row[10] if len(row) > 10 else None # Статус в столбце K (индекс 10)
+            
+            if not project_raw or not task_text: 
+                continue
 
-        project = re.sub(r"\.xlsx$", "", str(project_raw)).strip()
-        task_clean = str(task_text).strip()
-        
-        task_key = f"{project}||{task_clean}"
-        deadline_str = deadline.strftime("%d.%m.%Y") if isinstance(deadline, datetime) else str(deadline)
-        
-        tasks.append({
-            "row": idx,
-            "key": task_key,
-            "department": department, # Теперь тут ОПР, ОКСП и т.д.
-            "project": project,
-            "task": task_clean,
-            "deadline": deadline_str,
-            "assignee": str(assignee).strip() if assignee else "",
-            "status": str(status).strip() if status else "",
-        })
-    return tasks
+            project = re.sub(r"\.xlsx$", "", str(project_raw)).strip()
+            # Убираем лишние переносы строк из текста задачи, чтобы сообщение в ТГ было красивым
+            task_clean = str(task_text).strip().replace('\n', ' ')
+            
+            task_key = f"{project}||{task_clean}"
+            
+            # Если дата — это объект datetime, форматируем. Если текст — оставляем как есть.
+            if isinstance(deadline, datetime):
+                deadline_str = deadline.strftime("%d.%m.%Y")
+            else:
+                deadline_str = str(deadline).strip() if deadline else "—"
+            
+            tasks.append({
+                "row": idx,
+                "key": task_key,
+                "department": department,
+                "project": project,
+                "task": task_clean,
+                "deadline": deadline_str,
+                "assignee": str(assignee).strip() if assignee else "",
+                "status": str(status).strip() if status else "",
+            })
+            
+        log.info(f"Успешно прочитано задач: {len(tasks)}")
+        return tasks
+    except Exception as e:
+        log.error(f"Ошибка чтения Excel: {e}")
+        return []
 
 # ---------- Обновление статуса в Excel (по ключу) ----------
 def update_excel_status_by_key(task_key, new_status):
