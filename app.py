@@ -54,7 +54,7 @@ def read_tasks():
 
         project = re.sub(r"\.xlsx$", "", str(project_raw)).strip()
         task_clean = str(task_text).strip()
-        
+        log.info(f"ЧТЕНИЕ СТРОКИ {idx}: Проект='{project}', Задача='{task_clean[:20]}...', Исполнитель='{assignee}'")
         task_key = f"{project}||{task_clean}"
         deadline_str = deadline.strftime("%d.%m.%Y") if isinstance(deadline, datetime) else str(deadline)
         
