@@ -68,7 +68,7 @@ for idx, row in enumerate(ws.iter_rows(min_row=2, max_row=5000, values_only=True
             "assignee": str(assignee).strip() if assignee else "",
             "status": str(status).strip() if status else "",
         })
-    return tasks
+        return tasks
 
 # ---------- Обновление статуса в Excel (по ключу) ----------
 def update_excel_status_by_key(task_key, new_status):
