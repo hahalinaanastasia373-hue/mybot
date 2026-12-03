@@ -39,8 +39,6 @@ def read_tasks():
     wb = openpyxl.load_workbook(EXCEL_PATH, data_only=True)
     ws = wb[SHEET_NAME]
     tasks = []
-    # Было: for idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
-# Стало (читаем максимум 5000 строк для защиты от зависаний):
 for idx, row in enumerate(ws.iter_rows(min_row=2, max_row=5000, values_only=True), start=2):
         if len(row) < 11: continue
         
