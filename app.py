@@ -315,14 +315,15 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ---------- Веб-сервер для Render ----------
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
+        log.info(f"HEALTH PING: {self.path}")
         self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
         self.end_headers()
         self.wfile.write(b"Bot is alive")
 
-def run_health_server():
-    port = int(os.environ.get("PORT", 10000))
-    server = HTTPServer(("0.0.0.0", port), HealthHandler)
-    server.serve_forever()
+    def log_message(self, format, *args):
+        # отключаем стандартный шумный лог http.server
+        return
 
 # ---------- Запуск ----------
 def main():
