@@ -103,8 +103,6 @@ def format_task(t):
     )
 
 # ---------- Приём файла от вас ----------
-# ---------- Приём файла от вас ----------
-# ---------- Приём файла от вас ----------
 async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE):
     doc = update.message.document
     if not doc.file_name.endswith(".xlsx"):
@@ -172,6 +170,7 @@ async def cmd_tasks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
     context.bot_data['tasks'] = tasks
     await update.message.reply_text(f"Отправлено задач: {sent}")
+
 # ---------- Сводка для начальника (ГРУППИРОВКА ПО ОТДЕЛАМ) ----------
 async def cmd_all(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != MY_ID:
@@ -322,8 +321,12 @@ class HealthHandler(BaseHTTPRequestHandler):
         self.wfile.write(b"Bot is alive")
 
     def log_message(self, format, *args):
-        # отключаем стандартный шумный лог http.server
         return
+
+def run_health_server():
+    port = int(os.environ.get("PORT", 10000))
+    server = HTTPServer(("0.0.0.0", port), HealthHandler)
+    server.serve_forever()
 
 # ---------- Запуск ----------
 def main():
